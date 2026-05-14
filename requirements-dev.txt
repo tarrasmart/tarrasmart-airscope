@@ -1,0 +1,10 @@
+pytest
+pytest-asyncio
+httpx
+fastapi
+starlette
+requests
+bandit
+
+# test runner
+pytest-cov

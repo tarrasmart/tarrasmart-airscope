@@ -1,0 +1,48 @@
+version: '3.8'
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  dashboard:
+    build: ./services/dashboard
+    ports:
+      - "8000:8000"
+    environment:
+      - REDIS_HOST=redis
+    depends_on:
+      - redis
+
+  asr:
+    build: ./services/asr
+    environment:
+      - REDIS_HOST=redis
+    depends_on:
+      - redis
+
+  cv:
+    build: ./services/cv
+    environment:
+      - REDIS_HOST=redis
+    depends_on:
+      - redis
+
+  nlp:
+    build: ./services/nlp
+    environment:
+      - REDIS_HOST=redis
+    depends_on:
+      - redis
+  orchestrator:
+    build: ./services/orchestrator
+    environment:
+      - REDIS_HOST=redis
+      - ASR_URL=http://asr:8001/transcribe
+      - CV_URL=http://cv:8002/analyze_frame
+      - NLP_URL=http://nlp:8003/analyze_text
+    depends_on:
+      - redis
+      - asr
+      - cv
+      - nlp

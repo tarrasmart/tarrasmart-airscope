@@ -1,0 +1,583 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Tarrasmart Live Dashboard</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+    <style>
+      :root{
+        --brand: #FFB900;
+        --bg: #0f1720;
+        --card: #0b1220;
+        --muted: #9aa4b2;
+        --accent-text: #0b1220;
+      }
+      html,body{margin:0;font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial}
+      body{background:linear-gradient(180deg,#071124 0%, #071628 60%);color:#e6eef6}
+      .wrap{max-width:1200px;margin:28px auto;padding:20px}
+      header{display:flex;align-items:center;gap:16px}
+      .logo{width:48px;height:48px;border-radius:8px;background:var(--brand);display:flex;align-items:center;justify-content:center;color:var(--accent-text);font-weight:700}
+      h1{margin:0;font-size:20px}
+      .subtitle{color:var(--muted);font-size:13px}
+
+      .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px;margin-top:18px}
+      .grid{align-items:stretch}
+      .card{background:rgba(255,255,255,0.03);padding:16px;border-radius:10px;box-shadow:0 1px 0 rgba(255,255,255,0.02);} 
+      .card{display:flex;flex-direction:column;min-height:200px}
+      .grid + .grid { margin-top:24px }
+      .grid{grid-auto-rows: minmax(200px, auto);}
+      .card > div:first-child{display:flex;align-items:center;justify-content:space-between}
+      .card .card-body{margin-top:12px}
+      .event{word-break:break-word}
+      #rules-list div, #events-list .event, #alerts-feed .event{padding:8px;border-radius:6px;background:rgba(255,255,255,0.02);margin-bottom:8px}
+      /* modal */
+      .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,0.6);display:none;align-items:center;justify-content:center;z-index:60}
+      .modal{background:linear-gradient(180deg,#0b1220,#071022);padding:18px;border-radius:12px;min-width:320px;box-shadow:0 10px 30px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.03)}
+      .modal h3{margin:0 0 8px 0}
+      .btn{background:var(--brand);color:#081221;border:none;padding:8px 12px;border-radius:8px;cursor:pointer}
+      .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:inherit;padding:8px 12px;border-radius:8px;cursor:pointer}
+      .insights-chart-wrapper{width:100%;height:200px}
+      canvas{max-width:100%;}
+      /* make charts fill their parent containers unless excluded (donut) */
+      .chart-fill{width:100%;height:100%;display:block}
+      @media(max-width:900px){.card.half{grid-column:span 12}.grid{padding:0}.insights-chart-wrapper{height:200px}}
+      .card.full{grid-column:span 12}
+      .card.half{grid-column:span 6;min-height:220px}
+      .card .content{overflow:hidden}
+      .stats{display:flex;gap:12px}
+      .stat{flex:1;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));padding:14px;border-radius:8px}
+      .stat .value{font-size:20px;font-weight:700;color:var(--brand)}
+      .stat .label{font-size:12px;color:var(--muted)}
+
+      #charts{display:flex;gap:16px}
+      #charts canvas{background:transparent}
+
+      .events-list{max-height:360px;overflow:auto;margin-top:12px}
+      #rules-list, #alerts-feed, #exports-list{overflow:auto}
+      .event{padding:10px;border-radius:6px;background:rgba(255,255,255,0.02);margin-bottom:8px}
+      .event .ts{color:var(--muted);font-size:12px}
+
+      footer{margin-top:18px;color:var(--muted);font-size:12px}
+
+      @media(max-width:900px){.card.half{grid-column:span 12}.grid{padding:0}}
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="logo">AI</div>
+        <div>
+          <h1>Tarrasmart Live Dashboard</h1>
+          <div class="subtitle">Real-time broadcast analytics — events, metrics, and alerts</div>
+        </div>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px">
+          <div style="font-weight:600;color:inherit">Channel</div>
+          <select id="global-channel-select" style="background:transparent;border:1px solid rgba(255,255,255,0.04);color:inherit;padding:6px;border-radius:6px">
+            <option value="">Select channel</option>
+          </select>
+        </div>
+      </header>
+
+      <div class="grid">
+        <div class="card half">
+          <div class="stats">
+            <div class="stat">
+              <div class="value" id="total-events">0</div>
+              <div class="label">Total events</div>
+            </div>
+            <div class="stat">
+              <div class="value" id="asr-count">0</div>
+              <div class="label">ASR events</div>
+            </div>
+            <div class="stat">
+              <div class="value" id="cv-count">0</div>
+              <div class="label">CV events</div>
+            </div>
+            <div class="stat">
+              <div class="value" id="nlp-count">0</div>
+              <div class="label">NLP events</div>
+            </div>
+          </div>
+          <div class="card-body" style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px">
+            <div style="display:flex;flex-direction:column">
+              <div id="last-updated" style="color:var(--muted);font-size:13px">Last: —</div>
+              <div id="top-channel" style="font-weight:700;margin-top:4px">Top: —</div>
+            </div>
+            <div style="flex:0 0 140px;height:140px;display:flex;align-items:center;justify-content:center">
+              <canvas id="epmSpark" width="140" height="140" style="width:140px;height:140px"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card half">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div style="font-weight:600">Events per minute</div>
+            <div style="color:var(--muted);font-size:12px">Live</div>
+          </div>
+          <div id="charts" style="margin-top:12px;height:200px">
+            <canvas id="epmChart" class="chart-fill" width="400" height="200"></canvas>
+          </div>
+        </div>
+
+        <div class="card half">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div style="font-weight:600">Transcripts (Live)</div>
+            <div style="color:var(--muted);font-size:12px">Live</div>
+          </div>
+          <div style="margin-top:12px;max-height:300px;overflow:auto;background:rgba(255,255,255,0.01);padding:8px;border-radius:8px" id="transcript-list"></div>
+        </div>
+
+        <div class="card half">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div style="font-weight:600">Share-of-Voice (SOV)</div>
+            <div style="color:var(--muted);font-size:12px">
+              <button id="sov-refresh" style="background:var(--brand);border:none;padding:6px 10px;border-radius:6px;color:#081221;cursor:pointer">Refresh</button>
+            </div>
+          </div>
+          <div style="margin-top:12px;height:200px">
+            <canvas id="sovChart" class="chart-fill" width="400" height="200"></canvas>
+          </div>
+        </div>
+
+        <div class="card half">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div style="font-weight:600">Sentiment Trend</div>
+            <div style="color:var(--muted);font-size:12px">Live</div>
+          </div>
+            <div style="margin-top:12px;height:200px">
+              <canvas id="sentimentChart" class="chart-fill" width="400" height="200"></canvas>
+            </div>
+        </div>
+
+        <div class="card half">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div style="font-weight:600">Insights — Top Keywords</div>
+            <div style="color:var(--muted);font-size:12px">Live</div>
+          </div>
+          <div style="margin-top:12px">
+            <div class="insights-chart-wrapper"><canvas id="insightsChart" class="chart-fill"></canvas></div>
+          </div>
+        </div>
+
+        <div class="card full">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div style="font-weight:600">Event types distribution</div>
+            <div style="color:var(--muted);font-size:12px">Updated in real-time</div>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:20px;align-items:center">
+            <div style="width:220px;flex:0 0 220px">
+              <canvas id="typeChart" style="width:220px;height:160px"></canvas>
+            </div>
+            <div style="flex:1">
+              <div class="events-list" id="events-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card full">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div style="font-weight:600">Alerts</div>
+            <div style="color:var(--muted);font-size:12px">Configure rules and see live alerts</div>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:24px;align-items:flex-start">
+            <div style="flex:0 0 420px;min-width:320px;padding-right:12px">
+              <div style="margin-bottom:8px"><input id="rule-id" placeholder="id (r1)" style="width:100%;padding:8px;border-radius:6px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:inherit"/></div>
+              <div style="margin-bottom:8px"><input id="rule-keyword" placeholder="keyword (e.g. brand)" style="width:100%;padding:8px;border-radius:6px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:inherit"/></div>
+              <div style="display:flex;gap:8px;margin-bottom:8px"><input id="rule-window" placeholder="window seconds (60)" style="flex:1;padding:8px;border-radius:6px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:inherit"/><input id="rule-threshold" placeholder="threshold (3)" style="width:120px;padding:8px;border-radius:6px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:inherit"/></div>
+              <div style="margin-bottom:8px"><input id="rule-webhook" placeholder="optional webhook URL" style="width:100%;padding:8px;border-radius:6px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:inherit"/></div>
+              <div style="display:flex;gap:8px"><button id="add-rule" style="background:var(--brand);border:none;padding:8px 12px;border-radius:6px;color:#081221;cursor:pointer">Add Rule</button><button id="reload-rules" style="background:transparent;border:1px solid rgba(255,255,255,0.04);padding:8px 12px;border-radius:6px;color:inherit;cursor:pointer">Reload</button></div>
+              <div style="margin-top:12px;color:var(--muted);font-size:13px">Configured rules</div>
+              <div id="rules-list" style="margin-top:8px;max-height:200px;overflow:auto"></div>
+            </div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:12px">
+              <div>
+                <div style="font-weight:600">Live Alerts</div>
+                <div id="alerts-feed" style="margin-top:12px;max-height:260px;overflow:auto;background:rgba(255,255,255,0.01);padding:12px;border-radius:8px;border:1px solid rgba(255,255,255,0.02)"></div>
+              </div>
+
+              <div style="border-top:1px solid rgba(255,255,255,0.03);padding-top:12px">
+                <div style="font-weight:600;margin-bottom:6px">Scheduled Exports</div>
+                <div style="display:flex;gap:8px;margin-bottom:8px"><input id="export-start" placeholder="start_ts (unix)" style="flex:1;padding:10px;border-radius:6px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:inherit"/><input id="export-end" placeholder="end_ts (unix)" style="flex:1;padding:10px;border-radius:6px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:inherit"/></div>
+                <div style="display:flex;gap:8px;margin-bottom:8px"><button id="schedule-export" style="background:var(--brand);border:none;padding:8px 12px;border-radius:6px;color:#081221;cursor:pointer">Schedule Export</button><button id="refresh-exports" style="background:transparent;border:1px solid rgba(255,255,255,0.04);padding:8px 12px;border-radius:6px;color:inherit;cursor:pointer">Refresh</button></div>
+                <div id="exports-list" style="margin-top:8px;max-height:160px;overflow:auto;padding:6px;border-radius:6px;background:rgba(255,255,255,0.01);border:1px solid rgba(255,255,255,0.02)"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <footer><a href="https://tarrasmart.com" target="_blank" style="color:var(--brand);text-decoration:none;">Tarrasmart AirScope</a></footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script>
+      const brand = '#FFB900';
+      // simple in-memory counters
+      let counters = { total:0, asr:0, cv:0, nlp:0 };
+      const epmWindow = 30; // number of points
+      let epmData = new Array(epmWindow).fill(0);
+
+      // channels & transcripts
+      const channels = new Set();
+      const transcriptsByChannel = {};
+      const sentimentByChannel = {}; // maps channel -> array of sentiment scores (rolling)
+      const sentimentWindow = 30;
+      const keywordsCounts = {};
+      const stopwords = new Set(['the','and','is','in','on','at','a','an','to','for','of','with','by','from','this','that','it','as','are','be','was','were','or']);
+
+      // charts
+      const epmCtx = document.getElementById('epmChart').getContext('2d');
+      const epmChart = new Chart(epmCtx, {
+        type: 'line',
+        data: {
+          labels: epmData.map((_,i)=>''),
+          datasets: [{
+            label: 'Events / sec (rolling)',
+            data: epmData,
+            borderColor: brand,
+            backgroundColor: 'rgba(255,185,0,0.08)',
+            tension: 0.2,
+            pointRadius: 0
+          }]
+        },
+        options: { responsive:true, maintainAspectRatio:false, scales:{x:{display:false}} }
+      });
+
+      const typeCtx = document.getElementById('typeChart').getContext('2d');
+      const typeChart = new Chart(typeCtx, {
+        type: 'doughnut',
+        data: { labels:['ASR','CV','NLP'], datasets:[{data:[0,0,0], backgroundColor:[brand,'#3AB0FF','#8C56FF']}] },
+        options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12}}}}
+      });
+
+      // Sentiment chart (single-line for selected channel)
+      const sentimentCtx = document.getElementById('sentimentChart').getContext('2d');
+      const sentimentData = new Array(sentimentWindow).fill(null);
+      const sentimentChart = new Chart(sentimentCtx, {
+        type: 'line',
+        data: { labels: sentimentData.map(()=>''), datasets:[{label:'Sentiment (avg)',data:sentimentData,borderColor:brand,backgroundColor:'rgba(255,185,0,0.08)',tension:0.2,pointRadius:0}]},
+        options:{responsive:true,maintainAspectRatio:false,scales:{y:{min:-2,max:2}}}
+      });
+
+      // Insights chart (Top Keywords)
+      const insightsCtx = document.getElementById('insightsChart').getContext('2d');
+      const insightsChart = new Chart(insightsCtx, {
+        type:'bar',
+        data:{labels:[],datasets:[{label:'Mentions',data:[],backgroundColor:'rgba(255,185,0,0.95)',borderRadius:6}]},
+        options:{
+          responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+          scales:{
+            x:{ticks:{color:'#cbd5e1',maxRotation:45,minRotation:0},grid:{display:false}},
+            y:{beginAtZero:true,ticks:{color:'#cbd5e1'}}
+          },
+          layout:{padding:{left:6,right:6,top:6,bottom:6}}
+        }
+      });
+
+      function updateInsights(){
+        // get top 6 keywords to avoid overflow
+        const items = Object.entries(keywordsCounts).sort((a,b)=>b[1]-a[1]).slice(0,6);
+        if(items.length===0){
+          insightsChart.data.labels = ['No data'];
+          insightsChart.data.datasets[0].data = [0];
+        }else{
+          const labels = items.map(i=>i[0]);
+          const data = items.map(i=>i[1]);
+          insightsChart.data.labels = labels;
+          insightsChart.data.datasets[0].data = data;
+        }
+        insightsChart.update();
+      }
+
+      // Channel selector (single global selector)
+      const globalChannelSelect = document.getElementById('global-channel-select');
+      function ensureChannel(chan, avgSent=null){
+        if(!channels.has(chan)){
+          channels.add(chan);
+          const opt = document.createElement('option'); opt.value=chan; opt.textContent=chan; globalChannelSelect.appendChild(opt);
+          transcriptsByChannel[chan]=[];
+          // initialize sentiment array with avg if provided (normalized)
+          let arr = new Array(sentimentWindow).fill(null);
+          if(typeof avgSent === 'number'){
+            arr = new Array(sentimentWindow).fill(normalizeScore(avgSent));
+          }
+          sentimentByChannel[chan]=arr;
+          if(globalChannelSelect.options.length===1) globalChannelSelect.value = chan;
+        }
+      }
+
+      function normalizeScore(raw){
+        // clamp expected raw score to [-5,5] then normalize to [-1,1]
+        const v = Math.max(-5, Math.min(5, Number(raw)||0));
+        return v/5.0;
+      }
+
+      globalChannelSelect.addEventListener('change', ()=>{
+        const v = globalChannelSelect.value;
+        renderTranscriptsFor(v);
+        renderSentimentFor(v);
+      });
+
+      // load initial channels from backend (DB)
+      async function loadInitialChannels(){
+        try{
+          const res = await fetch('/channels');
+          const js = await res.json();
+          console.debug('channels payload', js);
+          // reset global select
+          globalChannelSelect.disabled = false;
+          globalChannelSelect.innerHTML = '';
+          const placeholder = document.createElement('option'); placeholder.value=''; placeholder.textContent='Select channel'; globalChannelSelect.appendChild(placeholder);
+          const chs = (js.channels||[]).map(c=>c.channel).filter(Boolean);
+          chs.forEach((ch, idx)=>{
+            const item = (js.channels||[]).find(x=>x.channel===ch) || {};
+            // create option for global select
+            const opt = document.createElement('option'); opt.value = ch; opt.textContent = ch; globalChannelSelect.appendChild(opt);
+            // initialize data structures
+            transcriptsByChannel[ch] = transcriptsByChannel[ch] || [];
+            sentimentByChannel[ch] = sentimentByChannel[ch] || (typeof item.avg_sentiment === 'number' ? new Array(sentimentWindow).fill(normalizeScore(item.avg_sentiment)) : new Array(sentimentWindow).fill(null));
+            channels.add(ch);
+            if(idx===0){ globalChannelSelect.value = ch; }
+          });
+          // refresh UI for selected channel
+          if(globalChannelSelect.value) { renderTranscriptsFor(globalChannelSelect.value); renderSentimentFor(globalChannelSelect.value); }
+        }catch(err){ console.warn('load channels failed', err); }
+      }
+      loadInitialChannels();
+
+      function updateStats(){
+        document.getElementById('total-events').textContent = counters.total;
+        document.getElementById('asr-count').textContent = counters.asr;
+        document.getElementById('cv-count').textContent = counters.cv;
+        document.getElementById('nlp-count').textContent = counters.nlp;
+        typeChart.data.datasets[0].data = [counters.asr,counters.cv,counters.nlp];
+        typeChart.update();
+        // update footer info
+        try{
+          document.getElementById('last-updated').textContent = 'Last: ' + new Date().toLocaleTimeString();
+          // derive top channel by total events recorded (transcripts + sentiment samples)
+          let top = '—'; let topCount = 0;
+          channels.forEach(c=>{
+            const a = (transcriptsByChannel[c]||[]).length;
+            const b = (sentimentByChannel[c]||[]).filter(x=>x&&typeof x.score==='number').length;
+            if(a+b>topCount){ topCount=a+b; top=c; }
+          });
+          document.getElementById('top-channel').textContent = (topCount>0?('Top: '+top+' ('+topCount+')'):'Top: —');
+          drawSpark();
+        }catch(e){console.warn('updateStats footer failed', e)}
+      }
+
+      // event list
+      const eventsList = document.getElementById('events-list');
+      function pushEvent(evt){
+        const el = document.createElement('div'); el.className='event';
+        const timestamp = new Date(evt.ts*1000).toLocaleTimeString();
+        el.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>${evt.type}</strong></div><div class="ts">${timestamp}</div></div><div style="font-size:13px;color:var(--muted);margin-top:6px">${evt.summary||''}</div>`;
+        eventsList.insertBefore(el, eventsList.firstChild);
+        // keep list reasonable
+        while(eventsList.children.length>50) eventsList.removeChild(eventsList.lastChild);
+      }
+
+      function renderTranscriptsFor(chan){
+        const container = document.getElementById('transcript-list');
+        container.innerHTML='';
+        const list = transcriptsByChannel[chan]||[];
+        list.slice().reverse().forEach(t=>{
+          const div = document.createElement('div'); div.style.padding='8px'; div.style.borderBottom='1px solid rgba(255,255,255,0.02)';
+          div.innerHTML = `<div style="font-weight:600">${t.text}</div><div style="color:var(--muted);font-size:12px">${t.source||''} • ${new Date(t.ts*1000).toLocaleString()}</div>`;
+          container.appendChild(div);
+        });
+      }
+
+      function renderSentimentFor(chan){
+        const arr = sentimentByChannel[chan]||new Array(sentimentWindow).fill(null);
+        sentimentChart.data.datasets[0].data = arr.map(v=>v===null?null:v.score);
+        sentimentChart.update();
+        // also show average sentiment next to selector
+        const avg = arr.reduce((s,x)=>s+(x&&typeof x.score==='number'?x.score:0),0) / arr.filter(x=>x&&typeof x.score==='number').length || 0;
+        document.querySelector('.subtitle').textContent = `Real-time broadcast analytics — avg sentiment ${avg.toFixed(2)} (selected: ${chan})`;
+      }
+
+      // roll epm every second
+      setInterval(()=>{
+        epmData.shift();
+        // count events received in last second stored in window
+        epmData.push(0);
+        epmChart.data.datasets[0].data = epmData;
+        epmChart.update();
+        drawSpark();
+      },1000);
+
+      // draw a small sparkline into #epmSpark using current epmData
+      function drawSpark(){
+        const cvs = document.getElementById('epmSpark');
+        if(!cvs) return;
+        const ctx = cvs.getContext('2d');
+        const w = cvs.width; const h = cvs.height;
+        ctx.clearRect(0,0,w,h);
+        const data = epmData.slice(-Math.min(epmData.length, 30));
+        const max = Math.max(1, ...data);
+        ctx.strokeStyle = brand; ctx.lineWidth = 2; ctx.beginPath();
+        data.forEach((v,i)=>{
+          const x = Math.floor(i*(w/(data.length-1||1)));
+          const y = h - Math.floor((v/max)*h);
+          if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+        });
+        ctx.stroke();
+      }
+
+      // EventSource
+      const es = new EventSource('/stream');
+      es.onmessage = function(e){
+        try{
+          const data = JSON.parse(e.data);
+          counters.total += 1;
+          const t = (data.type||'').toLowerCase();
+
+          // categorize events robustly: check NLP first, then ASR, then CV
+          let category = 'other';
+          if(t.includes('nlp') || data.sentiment) category = 'nlp';
+          else if(t.includes('transcript') || t.includes('asr')) category = 'asr';
+          else if(t.includes('cv') || t.includes('video') || data.frame_ts) category = 'cv';
+
+            if(category === 'asr') counters.asr += 1;
+          else if(category === 'cv') counters.cv += 1;
+          else if(category === 'nlp') counters.nlp += 1;
+
+          // increment last epm bucket
+          epmData[epmData.length-1] = (epmData[epmData.length-1]||0) + 1;
+
+          updateStats();
+          pushEvent({type:data.type||category,ts:data.ts||Math.floor(Date.now()/1000),summary:data.summary||data.message||data.text||''});
+
+          // channel bookkeeping
+          const chan = data.channel_id || data.channel || 'unknown';
+          ensureChannel(chan);
+
+          if(category === 'asr'){
+            const entry = {text:data.text||'',ts:data.ts||Math.floor(Date.now()/1000),source:data.source||'simulated'};
+            transcriptsByChannel[chan].push(entry);
+            // keep last 200
+            if(transcriptsByChannel[chan].length>200) transcriptsByChannel[chan].shift();
+            if(globalChannelSelect.value===chan) renderTranscriptsFor(chan);
+          }
+
+          if(category === 'nlp'){
+            // sentiment comes as {label,score}
+            const s = data.sentiment || {label:'neutral',score:0};
+            const norm = normalizeScore(s.score);
+            const record = {score: norm, raw_score: s.score, label: s.label, ts: data.ts||Math.floor(Date.now()/1000)};
+            const arr = sentimentByChannel[chan] || new Array(sentimentWindow).fill(null);
+            arr.shift(); arr.push(record);
+            sentimentByChannel[chan] = arr;
+            if(globalChannelSelect.value===chan) renderSentimentFor(chan);
+            // collect keywords if provided
+            if(Array.isArray(data.keywords)){
+              data.keywords.forEach(k=>{k=k.toLowerCase(); if(k && !stopwords.has(k)){ keywordsCounts[k] = (keywordsCounts[k]||0)+1; }});
+              updateInsights();
+            }
+          }
+        }catch(err){ console.warn('invalid event', err); }
+      };
+
+      es.onerror = function(){ console.warn('SSE connection error'); };
+
+      // handle alerts appearing on SSE
+      const alertsFeed = document.getElementById('alerts-feed');
+      function pushAlert(alert){
+        const el = document.createElement('div'); el.className='event';
+        const ts = new Date(alert.ts*1000).toLocaleTimeString();
+        el.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>ALERT: ${alert.rule_id}</strong></div><div class="ts">${ts}</div></div><div style="font-size:13px;color:var(--muted);margin-top:6px">keyword: ${alert.keyword} • count: ${alert.count}</div>`;
+        alertsFeed.insertBefore(el, alertsFeed.firstChild);
+        while(alertsFeed.children.length>200) alertsFeed.removeChild(alertsFeed.lastChild);
+      }
+
+      es.addEventListener('message', function(e){
+        try{
+          const data = JSON.parse(e.data);
+          if(data.type === 'alert') pushAlert(data);
+        }catch(e){}
+      });
+
+      // SOV chart
+      const sovCtx = document.getElementById('sovChart').getContext('2d');
+      const sovChart = new Chart(sovCtx, {type:'bar',data:{labels:[],datasets:[{label:'Mentions',data:[],backgroundColor:brand}]},options:{responsive:true,maintainAspectRatio:false}});
+
+      async function fetchSOV(){
+        try{
+          const res = await fetch('/aggregate/sov');
+          const json = await res.json();
+          const labels = json.counts.map(c=>c.channel);
+          const data = json.counts.map(c=>c.count);
+          sovChart.data.labels = labels;
+          sovChart.data.datasets[0].data = data;
+          sovChart.update();
+        }catch(err){ console.warn('sov fetch failed', err); }
+      }
+      document.getElementById('sov-refresh').addEventListener('click', fetchSOV);
+      fetchSOV();
+
+      // Alerts CRUD
+      async function loadRules(){
+        try{
+          const res = await fetch('/alerts/rules');
+          const js = await res.json();
+          const list = document.getElementById('rules-list'); list.innerHTML='';
+          (js.rules||[]).forEach(r=>{
+            const el = document.createElement('div'); el.style.padding='8px'; el.style.borderBottom='1px solid rgba(255,255,255,0.02)';
+            el.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>${r.id}</strong> <span style="color:var(--muted)">(${r.type})</span></div><div><button data-id="${r.id}" class="del-rule" style="background:transparent;border:1px solid rgba(255,255,255,0.04);padding:4px 8px;border-radius:6px;color:inherit;cursor:pointer">Delete</button></div></div><div style="color:var(--muted);font-size:13px">keyword: ${r.keyword} • window: ${r.window}s • threshold: ${r.threshold} ${r.webhook?'<br/>webhook: '+r.webhook:''}</div>`;
+            list.appendChild(el);
+          });
+          document.querySelectorAll('.del-rule').forEach(btn=>btn.addEventListener('click', async (ev)=>{const id=ev.target.dataset.id; await fetch('/alerts/rules/'+id,{method:'DELETE'}); loadRules();}));
+        }catch(err){ console.warn('load rules failed', err); }
+      }
+
+      document.getElementById('add-rule').addEventListener('click', async ()=>{
+        const id = document.getElementById('rule-id').value || `r${Date.now()}`;
+        const keyword = document.getElementById('rule-keyword').value;
+        const window = parseInt(document.getElementById('rule-window').value||60);
+        const threshold = parseInt(document.getElementById('rule-threshold').value||3);
+        const webhook = document.getElementById('rule-webhook').value||null;
+        if(!keyword){ showModal('Keyword is required to create an alert rule.'); return; }
+        await fetch('/alerts/rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,type:'keyword',keyword:keyword,window:window,threshold:threshold,webhook:webhook})});
+        loadRules();
+      });
+      document.getElementById('reload-rules').addEventListener('click', loadRules);
+      loadRules();
+      
+      // modal implementation
+      const modalBackdrop = document.createElement('div'); modalBackdrop.className='modal-backdrop';
+      const modal = document.createElement('div'); modal.className='modal';
+      modal.innerHTML = `<h3>Notice</h3><div id="modal-body" style="color:var(--muted);margin-bottom:12px"></div><div style="text-align:right"><button id="modal-ok" class="btn">OK</button></div>`;
+      modalBackdrop.appendChild(modal); document.body.appendChild(modalBackdrop);
+      document.getElementById('modal-ok').addEventListener('click', ()=>{ modalBackdrop.style.display='none'; });
+      function showModal(msg){ document.getElementById('modal-body').textContent = msg; modalBackdrop.style.display='flex'; }
+      
+      // Exports
+      async function loadExports(){
+        try{
+          const res = await fetch('/export/list');
+          const js = await res.json();
+          const el = document.getElementById('exports-list'); el.innerHTML='';
+          (js.exports||[]).forEach(ex=>{
+            const row = document.createElement('div'); row.style.padding='8px'; row.style.borderBottom='1px solid rgba(255,255,255,0.02)';
+            const fname = ex.filename || 'pending';
+            row.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>${ex.id}</strong> <span style="color:var(--muted)">${ex.channel_id||''}</span></div><div>${fname}${ex.status==='done'?` <a href="/exports/${fname}" target="_blank" style="color:var(--brand);margin-left:8px">download</a>`:''}</div></div><div style="color:var(--muted);font-size:13px">status: ${ex.status} • created: ${new Date((ex.created_ts||0)*1000).toLocaleString()}</div>`;
+            el.appendChild(row);
+          });
+        }catch(err){ console.warn('load exports failed', err); }
+      }
+      document.getElementById('refresh-exports').addEventListener('click', loadExports);
+      document.getElementById('schedule-export').addEventListener('click', async ()=>{
+        const start = parseFloat(document.getElementById('export-start').value) || null;
+        const end = parseFloat(document.getElementById('export-end').value) || null;
+        const id = `e${Date.now()}`;
+        await fetch('/export/schedule',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,channel_id:null,start_ts:start,end_ts:end})});
+        loadExports();
+      });
+      loadExports();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,5 @@
+fastapi==0.95.2
+uvicorn[standard]==0.22.0
+redis==4.6.0
+opencv-python-headless==4.7.0.72
+numpy==1.25.2

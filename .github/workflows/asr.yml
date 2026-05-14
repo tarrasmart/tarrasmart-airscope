@@ -1,0 +1,48 @@
+name: CI - ASR
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'services/asr/**'
+  pull_request:
+    branches: [ main, master ]
+    paths:
+      - 'services/asr/**'
+
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+
+      - name: Build ASR image
+        run: |
+          docker build -f services/asr/Dockerfile -t media-asr:ci services/asr
+
+      - name: Start ASR container
+        run: |
+          docker run -d --name ci-asr -p 8001:8001 media-asr:ci
+
+      - name: Wait for ASR
+        run: |
+          for i in `seq 1 20`; do
+            if curl -sSf http://localhost:8001/ >/dev/null 2>&1; then echo "asr up"; break; fi
+            sleep 2
+          done || true
+
+      - name: Smoke test ASR
+        run: |
+          curl -sSf -X POST http://localhost:8001/transcribe -H "Content-Type: application/json" -d '{"channel_id":"ci","sample_text":"ci test"}' || (docker logs ci-asr && exit 1)
+
+      - name: Teardown
+        if: always()
+        run: |
+          docker rm -f ci-asr || true

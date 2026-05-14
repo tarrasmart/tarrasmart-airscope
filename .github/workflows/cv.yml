@@ -1,0 +1,48 @@
+name: CI - CV
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'services/cv/**'
+  pull_request:
+    branches: [ main, master ]
+    paths:
+      - 'services/cv/**'
+
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+
+      - name: Build CV image
+        run: |
+          docker build -f services/cv/Dockerfile -t media-cv:ci services/cv
+
+      - name: Start CV container
+        run: |
+          docker run -d --name ci-cv -p 8002:8002 media-cv:ci
+
+      - name: Wait for CV
+        run: |
+          for i in `seq 1 20`; do
+            if curl -sSf http://localhost:8002/ >/dev/null 2>&1; then echo "cv up"; break; fi
+            sleep 2
+          done || true
+
+      - name: Smoke test CV
+        run: |
+          curl -sSf -X POST http://localhost:8002/analyze_frame -H "Content-Type: application/json" -d '{"channel_id":"ci"}' || (docker logs ci-cv && exit 1)
+
+      - name: Teardown
+        if: always()
+        run: |
+          docker rm -f ci-cv || true

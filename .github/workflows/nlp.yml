@@ -1,0 +1,48 @@
+name: CI - NLP
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'services/nlp/**'
+  pull_request:
+    branches: [ main, master ]
+    paths:
+      - 'services/nlp/**'
+
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+
+      - name: Build NLP image
+        run: |
+          docker build -f services/nlp/Dockerfile -t media-nlp:ci services/nlp
+
+      - name: Start NLP container
+        run: |
+          docker run -d --name ci-nlp -p 8003:8003 media-nlp:ci
+
+      - name: Wait for NLP
+        run: |
+          for i in `seq 1 20`; do
+            if curl -sSf http://localhost:8003/ >/dev/null 2>&1; then echo "nlp up"; break; fi
+            sleep 2
+          done || true
+
+      - name: Smoke test NLP
+        run: |
+          curl -sSf -X POST http://localhost:8003/analyze_text -H "Content-Type: application/json" -d '{"channel_id":"ci","text":"ci test"}' || (docker logs ci-nlp && exit 1)
+
+      - name: Teardown
+        if: always()
+        run: |
+          docker rm -f ci-nlp || true

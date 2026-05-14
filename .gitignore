@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.env
+venv/
+dist/
+build/
+*.log
+node_modules/
+# runtime artifacts
+exports/
+**/exports/
+*.db
+*.sqlite
+dashboard.db

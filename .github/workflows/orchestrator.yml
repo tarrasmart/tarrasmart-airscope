@@ -1,0 +1,32 @@
+name: CI - Orchestrator
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'services/orchestrator/**'
+  pull_request:
+    branches: [ main, master ]
+    paths:
+      - 'services/orchestrator/**'
+
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+
+      - name: Build orchestrator image
+        run: |
+          docker build -f services/orchestrator/Dockerfile -t media-orchestrator:ci services/orchestrator
+
+      - name: Run orchestrator (smoke)
+        run: |
+          docker run --rm --name ci-orch media-orchestrator:ci python app.py & sleep 3 && echo 'started'

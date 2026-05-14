@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="160" viewBox="0 0 640 160" role="img" aria-labelledby="title desc">
+  <title id="title">Tarrasmart AirScope logo</title>
+  <desc id="desc">Tarrasmart AirScope logo: radar + waveform mark with Tarrasmart brand color #FFB900</desc>
+
+  <defs>
+    <linearGradient id="brandGrad" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#FFB900" />
+      <stop offset="100%" stop-color="#FFB300" />
+    </linearGradient>
+    <filter id="softShadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+
+  <!-- Mark: circular radar with waveform -->
+  <g transform="translate(28,20)" filter="url(#softShadow)">
+    <!-- radar base -->
+    <circle cx="56" cy="56" r="48" fill="none" stroke="#0F1724" stroke-width="6" opacity="0.12" />
+    <circle cx="56" cy="56" r="36" fill="#081221" />
+
+    <!-- concentric arcs -->
+    <path d="M8 56 A48 48 0 0 1 104 56" fill="none" stroke="#FFB900" stroke-width="2" stroke-opacity="0.08"/>
+    <path d="M20 56 A36 36 0 0 1 92 56" fill="none" stroke="#FFB900" stroke-width="2" stroke-opacity="0.12"/>
+
+    <!-- subtle sweep wedge -->
+    <path d="M56 56 L102 28 A48 48 0 0 0 56 8 Z" fill="url(#brandGrad)" opacity="0.06" />
+
+    <!-- waveform symbol -->
+    <path d="M18 88 C28 40, 46 120, 56 56 C66 -8, 92 96, 106 56" fill="none" stroke="url(#brandGrad)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="translate(-4,-20)"/>
+
+    <!-- center dot -->
+    <circle cx="56" cy="56" r="6" fill="#0F1724" stroke="#FFB900" stroke-width="2" />
+  </g>
+
+  <!-- Wordmark -->
+  <g transform="translate(140,36)" font-family="Inter, Roboto, Arial, sans-serif">
+    <text x="0" y="34" font-size="34" font-weight="700" fill="#E6EEF6">Tarrasmart</text>
+    <text x="0" y="78" font-size="44" font-weight="800" fill="url(#brandGrad)">AirScope</text>
+  </g>
+
+</svg>
